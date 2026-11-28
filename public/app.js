@@ -74,7 +74,7 @@ const publicHead = (right = '') => `<header class="survey-head"><a class="wordma
 async function renderLanding() {
   closeOverlay(); const d = await api('/public'), mf = d.manifesto, sv = d.surveys.find(x => x.slug === 'future') || d.surveys[0], more = d.surveys.filter(x => x !== sv && x.open);
   const href = x => x.slug === 'future' ? '#/survey' : `#/survey/${x.slug}`, answered = x => x.total ? `${x.total} ${x.total === 1 ? 'person has' : 'people have'} answered so far` : '';
-  $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/manifesto">Manifesto</a><button class="btn sm ghost-light" data-owners>Owners’ sign in</button>')}
+  $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/manifesto">Manifesto</a><a class="btn sm ghost-light" href="#/login">Owners’ sign in</a>')}
     <section class="hero" ${d.hero ? 'style="background-image:url(/media/hero)"' : ''}><div class="hero-inner"><span class="eyebrow">${esc(d.place || '')}</span><h1>The future of NAB</h1>
       <p class="lead">${esc(sv.intro)}</p>
       ${sv.open ? `<div class="row" style="gap:10px"><a class="btn primary lg" href="${href(sv)}">Fill in the questionnaire</a><a class="btn lg" href="#/manifesto">Read the Manifesto</a></div>
@@ -89,11 +89,7 @@ async function renderLanding() {
       ${mf ? `<section class="card manifesto-preview"><span class="eyebrow">Manifesto · Nab Camas 2.0</span><h2 style="margin:4px 0 8px">${mdInline(mf.title)}</h2><p style="margin:0 0 10px;max-width:70ch">${mdInline(mf.summary)}</p>
         <p class="small muted" style="margin:0 0 14px">Anyone in the families can comment on any part of it or suggest different wording, with no login: just your name and family.${mf.comments ? ` ${mf.comments} comment${mf.comments === 1 ? '' : 's'} so far.` : ''}</p>
         <a class="btn primary" href="#/manifesto">Read it and comment →</a></section>` : ''}
-      <section class="owners" id="owners"><div><h3 style="margin:0 0 4px">Owners’ portal</h3><p class="small muted" style="margin:0">For the families and their trusted friends: the calendar, bookings and accounts, and the questionnaire results.</p></div>
-        <form id="lf" class="lf-compact"><input name="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email" required><input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button class="btn">Sign in</button></form></section>
     </main></div>`;
-  $('[data-owners]').onclick = () => { $('#owners').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#lf [name=email]').focus(), 400); };
-  $('#lf').onsubmit = guard(async e => { e.preventDefault(); await api('/login', { body: formData(e.target) }); history.replaceState(null, '', '#/home'); boot(); });
 }
 async function renderPublicManifesto() {
   closeOverlay(); $('#app').innerHTML = `<div class="survey-page">${publicHead('<a class="btn sm ghost-light" href="#/survey">Questionnaire</a><a class="btn sm ghost-light" href="#/">Home</a>')}<main class="survey-main" id="pmm" style="max-width:960px"></main></div>`;

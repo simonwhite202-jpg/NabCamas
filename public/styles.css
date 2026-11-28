@@ -472,11 +472,7 @@ ol.queue > li.done { opacity: .55; }
 .hero .btn:not(.primary) { background: rgba(255,255,255,.95); }
 .landing-main { max-width: 960px; margin: 0 auto; padding: var(--sp-7) 16px; display: grid; gap: var(--sp-7); }
 .manifesto-preview { border-left: 4px solid var(--woodland); padding: var(--sp-6); }
-.owners { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: var(--sp-5) 0; border-top: 1px solid var(--line); }
-.lf-compact { display: flex; gap: 8px; flex-wrap: wrap; }
-.lf-compact input { width: 200px; max-width: 100%; }
 .future { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: var(--sp-6); border-left: 4px solid var(--woodland); }
-@media (max-width: 640px) { .lf-compact input, .lf-compact .btn { width: 100%; } }
 .landing .survey-head { padding-left: max(16px, calc((100vw - 960px) / 2 + 16px)); padding-right: max(16px, calc((100vw - 960px) / 2 + 16px)); }
 .q-cta { border-left: 4px solid var(--gen-second); padding: var(--sp-6); }
 .q-cta[data-survey="future"] { border-left-color: var(--woodland); }
