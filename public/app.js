@@ -74,10 +74,9 @@ const publicHead = (right = '') => `<header class="survey-head"><a class="wordma
 async function renderLanding() {
   closeOverlay(); const d = await api('/public'), mf = d.manifesto, sv = d.surveys.find(x => x.slug === 'future') || d.surveys[0], more = d.surveys.filter(x => x !== sv && x.open);
   const href = x => x.slug === 'future' ? '#/survey' : `#/survey/${x.slug}`, answered = x => x.total ? `${x.total} ${x.total === 1 ? 'person has' : 'people have'} answered so far` : '';
-  $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/manifesto">Manifesto</a><a class="btn sm ghost-light" href="#/login">Owners’ sign in</a>')}
+  $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/login">Owners’ sign in</a>')}
     <section class="hero" ${d.hero ? 'style="background-image:url(/media/hero)"' : ''}><div class="hero-inner"><span class="eyebrow">${esc(d.place || '')}</span><h1>${esc(d.site || 'Nab Camas')}</h1>
-      <p class="lead">${esc(d.intro || '')}</p>
-      <div class="row" style="gap:10px">${sv.open ? `<a class="btn primary lg" href="${href(sv)}">Fill in the questionnaire</a><a class="btn lg" href="#/manifesto">Read the Manifesto</a>` : '<a class="btn primary lg" href="#/manifesto">Read the Manifesto</a>'}</div></div></section>
+      <p class="lead">${esc(d.intro || '')}</p></div></section>
     <main class="landing-main">
       <section class="future-intro"><span class="eyebrow">Have your say</span><h2 style="margin:4px 0 8px">The future of NAB</h2>${sv.open ? `<p class="muted" style="margin:0;max-width:70ch">${esc(sv.intro)}</p>` : ''}</section>
       ${sv.open ? `<section class="card q-cta" data-survey="${sv.slug}"><span class="eyebrow">Questionnaire 1</span><h2 style="margin:4px 0 8px">${esc(sv.title)}</h2>
