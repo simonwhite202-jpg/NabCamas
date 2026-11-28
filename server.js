@@ -1867,7 +1867,7 @@ const SURVEY_SEED = [
     ALLOCATION, { help: 'Share the £20,000 across these areas according to your priorities. You can put nothing against anything you think is unnecessary.', total: 20000 }],
   ['Maintenance, improvements and funding', 'single', 'Contributing more for improvements', fs_t('How much would you be willing to contribute to see the improvements you’d like?', 'Would you be willing to contribute towards improving the house, and how?'),
     [opt('An extra amount each year', fs_t('An additional amount each year (£ thousand)', 'Yes, an extra amount each year (£ thousand)'), 'amount'), opt('A one-off lump sum', fs_t('A lump sum (£ thousand)', 'Yes, a one-off lump sum (£ thousand)'), 'amount'),
-     opt('Possibly, depending on the amount'), opt('Only through the yearly charge', fs_t('Just money from the yearly charge', 'No, I would prefer gradual funding through subscriptions')),
+     opt('Only through the yearly charge', fs_t('Just money from the yearly charge', 'No, I would prefer gradual funding through subscriptions')),
      opt('No extra money if possible', fs_t('I don’t want to spend additional money on improvements if possible', 'I’d rather not spend extra money on improvements')), opt('Unsure')]],
   ['Maintenance, improvements and funding', 'single', 'When improvements should happen', fs_t('Over what timescale do you think any improvements should be undertaken?', 'Over what timescale would you like to see improvements made?'),
     same('Within the next 1–2 years', 'Gradually over 3–5 years', 'Only when essential repairs become necessary', 'Depending on the cost and the funding available')],
@@ -1888,6 +1888,15 @@ if (!q1("SELECT 1 FROM settings WHERE key='survey_v2'")) tx(() => {
     base + (k + 1) * 10, section, Object.keys(texts).join(','), kind, text, JSON.stringify(texts), x.help || null, options ? JSON.stringify(options) : null, x.max || null, x.total || null));
   run("INSERT INTO settings (key,value) VALUES ('survey_v2','1')");
 });
+// "Contributing more for improvements" lost its third answer, "Possibly, depending on the amount": take it out of a question
+// loaded before (unless the site admin has changed the answers), moving later answers up and dropping any that chose it
+{ const r = q1("SELECT id, options FROM survey_questions WHERE survey='future' AND text='Contributing more for improvements' AND active=1"), o = r && JSON.parse(r.options || '[]');
+  if (o && o.length === 6 && o[2].label === 'Possibly, depending on the amount') tx(() => {
+    run('UPDATE survey_questions SET options=? WHERE id=?', JSON.stringify(o.filter((_, k) => k !== 2)), r.id);
+    for (const x of q("SELECT id, answers FROM survey_responses WHERE survey='future'")) { const a = JSON.parse(x.answers || '{}'), v = a[r.id];
+      if (!v || typeof v.choice !== 'number' || v.choice < 2) continue;
+      if (v.choice === 2) delete a[r.id]; else v.choice -= 1;
+      run('UPDATE survey_responses SET answers=? WHERE id=?', JSON.stringify(a), x.id); } }); }
 // The second questionnaire: how each family would like weeks to be traded. The same wording for every generation (the first
 // question is still which generation you are, so views can be compared); the results also show each family's answers.
 const all3 = t => ({ founder: t, second: t, third: t });
