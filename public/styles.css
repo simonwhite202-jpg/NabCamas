@@ -504,3 +504,5 @@ ol.queue > li.done { opacity: .55; }
 .task .tag .ico { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .task-log { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .task-log li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* the home page: "The future of NAB" introduces the questionnaire panels just below it */
+.future-intro + .q-cta { margin-top: calc(var(--sp-4) - var(--sp-7)); }

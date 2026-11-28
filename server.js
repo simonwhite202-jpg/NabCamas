@@ -219,6 +219,8 @@ const round2 = n => Math.round(n * 100) / 100;
 
 const DEFAULT_SETTINGS = {
   site_name: 'Nab Camas', place_line: 'Loch Carron · Scottish Highlands', hero_version: '', currency: '£', view_as_enabled: '1',
+  // the public home page's opening description of the house and the syndicate (Settings)
+  home_intro: 'Nab Camas is a family house on Loch Carron in the Scottish Highlands, owned together by six families through a syndicate. Its 52 shares each carry a week at the house every year, and the families share its running costs and its care between them.',
   // prices per week by band (a family can set its own when it releases a week); the same for members and trusted friends
   rate_school: '1400', rate_summer: '1200', rate_shoulder: '800', rate_winter: '500', letting_cost: '100',
   // releasing and booking: days a "Members first" release is for members only, hours of first refusal for enquirers,
@@ -2021,7 +2023,7 @@ route('GET', '/api/public', () => {
   const s = settings(), d = q1("SELECT * FROM documents WHERE slug='manifesto'"), blocks = d ? mdBlocks(d.body) : [];
   const k = blocks.findIndex(b => b.type === 'h2' && /summary/i.test(b.text)), summary = (blocks.slice(k + 1).find(b => b.type === 'p') || blocks.find(b => b.type === 'p') || {}).text || '';
   const n = (slug, g) => q1(`SELECT COUNT(*) n FROM survey_responses WHERE survey=?${g ? ' AND generation=?' : ''}`, slug, ...(g ? [g] : [])).n;
-  return { site: s.site_name, place: s.place_line, hero: !!s.hero_version, generations: Object.entries(GENERATIONS).map(([key, label]) => ({ key, label, help: GEN_HELP[key] })),
+  return { site: s.site_name, place: s.place_line, intro: s.home_intro, hero: !!s.hero_version, generations: Object.entries(GENERATIONS).map(([key, label]) => ({ key, label, help: GEN_HELP[key] })),
     surveys: q('SELECT * FROM surveys ORDER BY sort, slug').map(r => ({ slug: r.slug, title: r.title, intro: r.intro, open: !!r.open, total: n(r.slug), by: Object.fromEntries(Object.keys(GENERATIONS).map(g => [g, n(r.slug, g)])) })),
     manifesto: d ? { title: (blocks.find(b => b.type === 'h1') || {}).text || d.title, summary, comments: q1("SELECT COUNT(*) n FROM document_comments WHERE slug='manifesto'").n } : null };
 });

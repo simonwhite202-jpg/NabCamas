@@ -75,11 +75,11 @@ async function renderLanding() {
   closeOverlay(); const d = await api('/public'), mf = d.manifesto, sv = d.surveys.find(x => x.slug === 'future') || d.surveys[0], more = d.surveys.filter(x => x !== sv && x.open);
   const href = x => x.slug === 'future' ? '#/survey' : `#/survey/${x.slug}`, answered = x => x.total ? `${x.total} ${x.total === 1 ? 'person has' : 'people have'} answered so far` : '';
   $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/manifesto">Manifesto</a><a class="btn sm ghost-light" href="#/login">Owners’ sign in</a>')}
-    <section class="hero" ${d.hero ? 'style="background-image:url(/media/hero)"' : ''}><div class="hero-inner"><span class="eyebrow">${esc(d.place || '')}</span><h1>The future of NAB</h1>
-      <p class="lead">${esc(sv.intro)}</p>
-      ${sv.open ? `<div class="row" style="gap:10px"><a class="btn primary lg" href="${href(sv)}">Fill in the questionnaire</a><a class="btn lg" href="#/manifesto">Read the Manifesto</a></div>
-        <p class="small" style="margin:10px 0 0;opacity:.9">About ten minutes · no login needed${sv.total ? ` · ${answered(sv)}` : ''}</p>` : `<div class="row" style="gap:10px"><a class="btn primary lg" href="#/manifesto">Read the Manifesto</a></div>`}</div></section>
+    <section class="hero" ${d.hero ? 'style="background-image:url(/media/hero)"' : ''}><div class="hero-inner"><span class="eyebrow">${esc(d.place || '')}</span><h1>${esc(d.site || 'Nab Camas')}</h1>
+      <p class="lead">${esc(d.intro || '')}</p>
+      <div class="row" style="gap:10px">${sv.open ? `<a class="btn primary lg" href="${href(sv)}">Fill in the questionnaire</a><a class="btn lg" href="#/manifesto">Read the Manifesto</a>` : '<a class="btn primary lg" href="#/manifesto">Read the Manifesto</a>'}</div></div></section>
     <main class="landing-main">
+      <section class="future-intro"><span class="eyebrow">Have your say</span><h2 style="margin:4px 0 8px">The future of NAB</h2>${sv.open ? `<p class="muted" style="margin:0;max-width:70ch">${esc(sv.intro)}</p>` : ''}</section>
       ${sv.open ? `<section class="card q-cta" data-survey="${sv.slug}"><span class="eyebrow">Questionnaire 1</span><h2 style="margin:4px 0 8px">${esc(sv.title)}</h2>
         <p style="margin:0 0 12px;max-width:70ch">It starts by asking which generation you are. Each generation then has its own questions about keeping the house in the family, using the weeks, paying for it and improving it.</p>
         <div class="row" style="gap:10px;align-items:center"><a class="btn primary" href="${href(sv)}">Fill in the questionnaire</a><span class="small muted">About ten minutes · no login needed${sv.total ? ` · ${answered(sv)}` : ''}</span></div>
@@ -103,7 +103,7 @@ function renderLogin(msg) {
     <button class="btn primary block" style="margin-top:8px">Sign in</button>
     <p class="muted small" style="margin:24px 0 0">New here? Your household’s admin will send you an invitation. Forgotten your password? Ask them to send a new link.</p></form>`);
   $('#lf').onsubmit = guard(async e => { e.preventDefault(); await api('/login', { body: formData(e.target) }); history.replaceState(null, '', '#/home'); boot(); });
-  $('#lf').insertAdjacentHTML('afterend', '<p class="small" style="margin-top:24px"><a href="#/">← The future of NAB: the questionnaire and the Manifesto</a></p>');
+  $('#lf').insertAdjacentHTML('afterend', '<p class="small" style="margin-top:24px"><a href="#/">← Back to the home page</a></p>');
 }
 async function renderInvite(tok) {
   let inv; try { inv = await api('/invite/' + tok); } catch (e) { return renderLogin(e.message); }
@@ -1861,6 +1861,7 @@ async function admSettings(el) {
       ${f('bank_account_name', 'Account name')}${f('bank_name', 'Bank')}<div class="grid-2" style="gap:12px">${f('bank_sort_code', 'Sort code')}${f('bank_account_no', 'Account number')}</div>${f('bank_iban', 'IBAN (optional)')}
       <h3 style="margin-top:8px">Shares</h3><div class="grid-2" style="gap:12px">${f('share_price', 'Agreed price per share (£)', 'number', 'min=0 step=0.01')}${f('share_offer_days', 'Days an offer stays open for interest', 'number', 'min=1')}</div>
       <h3 style="margin-top:8px">General</h3><div class="grid-2" style="gap:12px">${f('site_name', 'Site name')}${f('currency', 'Currency symbol')}${f('place_line', 'Place line (under the name)')}</div>
+      <div class="field"><label>Home page introduction</label><textarea name="home_intro" rows="4">${esc(s.home_intro || '')}</textarea><p class="tiny muted" style="margin:4px 0 0">The description of the house and the syndicate at the top of the public home page, under the name.</p></div>
       <h3 style="margin-top:8px">Changeover days</h3><p class="small muted" style="margin-top:0">Used when a new year’s weeks are created. Week 1 starts on the first winter changeover day on or after 26 December, so some years have 53 weeks.</p>
       <div class="grid-2" style="gap:12px">${daySel('winter_changeover_day', 'Winter changeover')}${daySel('summer_changeover_day', 'Summer changeover')}
       ${f('summer_changeover_from', 'Summer changeover from week', 'number', 'min=1 max=53')}${f('summer_changeover_to', '…to week (inclusive)', 'number', 'min=1 max=53')}</div></div>
