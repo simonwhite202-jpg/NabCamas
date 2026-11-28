@@ -1855,7 +1855,10 @@ async function admSettings(el) {
       <div class="grid-2" style="gap:12px">${f('summer_months', 'Summer months')}${f('shoulder_months', 'Shoulder months')}</div>
       <h3 style="margin-top:8px">Booking rules</h3><div class="grid-2" style="gap:12px">${f('hold_days', 'Days to pay before a hold lapses', 'number', 'min=1')}${f('letting_cost', 'Letting cost per let, to the maintenance fund (£)', 'number', 'min=0')}</div>
       <label class="check"><input type="checkbox" name="allow_member_account_charge" ${s.allow_member_account_charge === '1' ? 'checked' : ''}><span><b>Family members can charge weeks to their family account</b>If off, only family admins can; members pay by bank transfer.</span></label>
-      <label class="check" style="margin-top:8px"><input type="checkbox" name="view_as_enabled" ${s.view_as_enabled !== '0' ? 'checked' : ''}><span><b>Site admin can “View as” other logins</b>For testing: see the portal exactly as a family admin, member or trusted friend sees it, from the dropdown in the menu. Anything done while viewing as someone really happens, and the Activity log notes it.</span></label></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" name="view_as_enabled" ${s.view_as_enabled !== '0' ? 'checked' : ''}><span><b>Site admin can “View as” other logins</b>For testing: see the portal exactly as a family admin, member or trusted friend sees it, from the dropdown in the menu. Anything done while viewing as someone really happens, and the Activity log notes it.</span></label>
+      <details class="small" style="margin:6px 0 0 30px" ${s.view_as_ids ? '' : ''}><summary class="muted" style="cursor:pointer">Logins offered under View as (${s.view_as_ids ? String(s.view_as_ids).split(',').filter(Boolean).length : 'all'})</summary>
+        <p class="tiny muted" style="margin:6px 0">Tick the logins to offer. Tick none to offer every household login.</p>
+        <div class="viewas-pick">${s.view_as_people.map(p => `<label class="check"><input type="checkbox" name="va_${p.id}" ${String(s.view_as_ids || '').split(',').includes(String(p.id)) ? 'checked' : ''}><span><b>${esc(p.name)}</b>${esc(p.family || '')} · ${esc(roleName(p.role))}</span></label>`).join('')}</div></details></div>
     <div class="card"><h3>Syndicate bank account</h3><p class="small muted" style="margin-top:0">Shown to people when they book a week.</p>
       ${f('bank_account_name', 'Account name')}${f('bank_name', 'Bank')}<div class="grid-2" style="gap:12px">${f('bank_sort_code', 'Sort code')}${f('bank_account_no', 'Account number')}</div>${f('bank_iban', 'IBAN (optional)')}
       <h3 style="margin-top:8px">Shares</h3><div class="grid-2" style="gap:12px">${f('share_price', 'Agreed price per share (£)', 'number', 'min=0 step=0.01')}${f('share_offer_days', 'Days an offer stays open for interest', 'number', 'min=1')}</div>
@@ -1894,7 +1897,7 @@ async function admSettings(el) {
       toast('Done: test data cleared, logins kept'); setTimeout(() => { location.hash = '#/admin/overview'; location.reload(); }, 900);
     });
   });
-  $('#sf', el).onsubmit = guard(async e => { e.preventDefault(); const d = formData(e.target); d.allow_member_account_charge = e.target.allow_member_account_charge.checked ? '1' : '0'; d.view_as_enabled = e.target.view_as_enabled.checked ? '1' : '0'; await api('/admin/settings', { method: 'PUT', body: d }); toast('Settings saved'); refreshMe(); });
+  $('#sf', el).onsubmit = guard(async e => { e.preventDefault(); const d = formData(e.target); d.allow_member_account_charge = e.target.allow_member_account_charge.checked ? '1' : '0'; d.view_as_enabled = e.target.view_as_enabled.checked ? '1' : '0'; d.view_as_ids = s.view_as_people.filter(p => e.target['va_' + p.id].checked).map(p => p.id).join(','); for (const k of Object.keys(d)) if (k.startsWith('va_')) delete d[k]; await api('/admin/settings', { method: 'PUT', body: d }); toast('Settings saved'); refreshMe(); });
 }
 async function admLets(el) {
   const year = S.year;

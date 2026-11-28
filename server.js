@@ -219,6 +219,7 @@ const round2 = n => Math.round(n * 100) / 100;
 
 const DEFAULT_SETTINGS = {
   site_name: 'Nab Camas', place_line: 'Loch Carron · Scottish Highlands', hero_version: '', currency: '£', view_as_enabled: '1',
+  view_as_ids: '',   // the logins offered under View as (user ids, comma-separated); blank offers every household login
   // the public home page's opening description of the house and the syndicate (Settings)
   home_intro: 'Nab Camas is a family house on Loch Carron in the Scottish Highlands, owned together by six families through a syndicate. Its 52 shares each carry a week at the house every year, and the families share its running costs and its care between them.',
   // prices per week by band (a family can set its own when it releases a week); the same for members and trusted friends
@@ -567,7 +568,7 @@ route('GET', '/api/me', ({ user }) => {
   const families = q('SELECT id,name,color FROM families WHERE active=1 ORDER BY name');
   const family = fam && isFamily(user) ? { ...fam, credit_available: creditAvailable(fam.id) } : fam;
   const admin = realAdmin(user);
-  const view_as = admin && viewAsOn() ? q("SELECT id, name, role, family_id FROM users WHERE active=1 AND is_site_admin=0 ORDER BY family_id, CASE role WHEN 'family_admin' THEN 0 WHEN 'family_member' THEN 1 ELSE 2 END, name")
+  const view_as = admin && viewAsOn() ? q("SELECT id, name, role, family_id FROM users WHERE active=1 AND is_site_admin=0 ORDER BY family_id, CASE role WHEN 'family_admin' THEN 0 WHEN 'family_member' THEN 1 ELSE 2 END, name").filter(viewAsAllowed)
     .map(u => ({ id: u.id, name: u.name, role: u.role, family: famName(u.family_id) })) : null;
   return { user: publicUser(user), family, settings: pub, unread, years, open_years: openYears(), working_year: workingYear(), enquiryCount, families,
     viewing_as: user.viewer && admin ? { admin: admin.name } : null, view_as };
@@ -1004,12 +1005,13 @@ route('POST', '/api/enquiries/:id/withdraw', ({ user, params }) => {
 
 // --- "View as" (site admin only, for testing): see the portal exactly as another login sees it. Actions are real.
 const viewAsOn = () => settings().view_as_enabled !== '0';
+const viewAsAllowed = u => { const ids = String(settings().view_as_ids || '').split(',').map(Number).filter(Boolean); return !ids.length || ids.includes(u.id); };
 const realAdmin = user => !user ? null : user.is_site_admin ? user : user.viewer ? q1('SELECT * FROM users WHERE id=? AND is_site_admin=1 AND active=1', user.viewer) : null;
 route('POST', '/api/view-as', ({ user, body }) => {
   const admin = realAdmin(user); need(user, !!admin, 'Only the site admin can view as another login');
   if (!viewAsOn()) fail(400, 'View as is switched off in Settings');
   const t = q1('SELECT * FROM users WHERE id=? AND active=1', body.user_id) || fail(404, 'No such login');
-  if (t.is_site_admin) fail(400, 'Choose a household login');
+  if (t.is_site_admin) fail(400, 'Choose a household login'); if (!viewAsAllowed(t)) fail(400, 'That login isn’t offered under View as (see Settings)');
   run('UPDATE sessions SET user_id=?, viewer_id=? WHERE token=?', t.id, admin.id, user.sid);
   audit(admin.id, 'view_as.start', { as: t.name }); return { ok: true };
 });
@@ -1182,7 +1184,8 @@ route('GET', '/api/notifications', ({ user }) => { need(user, true); return q('S
 route('POST', '/api/notifications/read', ({ user }) => { need(user, true); run('UPDATE notifications SET read=1 WHERE user_id=?', user.id); return { ok: true }; });
 
 // --- site admin
-route('GET', '/api/admin/settings', ({ user }) => { needAdmin(user); return settings(); });
+route('GET', '/api/admin/settings', ({ user }) => { needAdmin(user);
+  return { ...settings(), view_as_people: q("SELECT u.id, u.name, u.role, f.name family FROM users u LEFT JOIN families f ON f.id=u.family_id WHERE u.active=1 AND u.is_site_admin=0 ORDER BY f.name, CASE u.role WHEN 'family_admin' THEN 0 WHEN 'family_member' THEN 1 ELSE 2 END, u.name") }; });
 // Optional panoramic photograph for the Overview and login pages. Stored next to the database (on the volume).
 const HERO_FILE = path.join(path.dirname(DB_FILE), 'hero.jpg');
 route('POST', '/api/admin/hero', ({ user, body }) => {
@@ -2628,6 +2631,9 @@ if (!q1('SELECT 1 FROM families')) {
   run("INSERT INTO budget_years (year,label,rate_per_week) VALUES (2026,'July 2025 – June 2026',370)");
   for (const f of q('SELECT id, share_units FROM families')) for (const y of [2026, 2027]) run('INSERT OR IGNORE INTO family_shares (family_id,year,units) VALUES (?,?,?)', f.id, y, f.share_units);
 }
+// Once: View as offers just the White family's logins (its admin, member and trusted friend); change it under Settings
+if (!q1("SELECT 1 FROM settings WHERE key='view_as_ids'")) run("INSERT INTO settings (key,value) VALUES ('view_as_ids',?)",
+  q("SELECT u.id FROM users u JOIN families f ON f.id=u.family_id WHERE f.name='White' AND u.active=1 AND u.is_site_admin=0 ORDER BY CASE u.role WHEN 'family_admin' THEN 0 WHEN 'family_member' THEN 1 ELSE 2 END, u.name").map(r => r.id).join(','));
 // Until the site admin has set a password, print their set-up link on every start (visible in the host's logs).
 for (const u of q("SELECT name, invite_token FROM users WHERE is_site_admin=1 AND invite_token IS NOT NULL AND password_hash IS NULL")) console.log(`Site admin set-up link for ${u.name}: ${BASE_URL}/#/invite/${u.invite_token}`);
 

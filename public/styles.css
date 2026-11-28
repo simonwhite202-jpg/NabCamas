@@ -506,3 +506,6 @@ ol.queue > li.done { opacity: .55; }
 .task-log li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 /* the home page: "The future of NAB" introduces the questionnaire panels just below it */
 .future-intro + .q-cta { margin-top: calc(var(--sp-4) - var(--sp-7)); }
+
+/* Settings: the logins offered under View as */
+.viewas-pick { display: grid; gap: 4px; max-height: 280px; overflow-y: auto; padding: 4px 0; }
