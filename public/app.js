@@ -72,7 +72,7 @@ function publicRoute() {
 }
 const publicHead = (right = '') => `<header class="survey-head"><a class="wordmark" href="#/">Nab Camas</a><nav class="row" style="gap:8px">${right}</nav></header>`;
 async function renderLanding() {
-  closeOverlay(); const d = await api('/public'), mf = d.manifesto, sv = d.surveys.find(x => x.slug === 'future') || d.surveys[0], more = d.surveys.filter(x => x !== sv && x.open);
+  closeOverlay(); const d = await api('/public'), mf = d.manifesto, sv0 = d.surveys.find(x => x.slug === 'future') || d.surveys[0], sv = { ...sv0, open: sv0.open && sv0.home !== false }, more = d.surveys.filter(x => x !== sv0 && x.open && x.home !== false);
   const href = x => x.slug === 'future' ? '#/survey' : `#/survey/${x.slug}`, answered = x => x.total ? `${x.total} ${x.total === 1 ? 'person has' : 'people have'} answered so far` : '';
   $('#app').innerHTML = `<div class="landing">${publicHead('<a class="btn sm ghost-light" href="#/login">Owners’ sign in</a>')}
     <section class="hero" ${d.hero ? 'style="background-image:url(/media/hero)"' : ''}><div class="hero-inner"><span class="eyebrow">${esc(d.place || '')}</span><h1>${esc(d.site || 'Nab Camas')}</h1>
@@ -1126,7 +1126,7 @@ function surveyQuestionHtml(qn, n, prev, gen) {
 async function renderSurvey() {
   closeOverlay(); document.body.classList.remove('menu-open');
   const slug = location.hash.split('?')[0].split('/')[2] || 'future', d = await api('/survey?s=' + encodeURIComponent(slug)), back = d.me ? '#/questionnaire' : '#/', pick = (/[?&]g=(\w+)/.exec(location.hash) || [])[1];
-  const others = d.surveys.filter(x => x.slug !== d.slug && x.open), surveyHref = x => x === 'future' ? '#/survey' : `#/survey/${x}`;
+  const others = d.surveys.filter(x => x.slug !== d.slug && x.open && (x.home || d.me)), surveyHref = x => x === 'future' ? '#/survey' : `#/survey/${x}`;
   if (d.me) S.qs = d.slug;
   $('#app').innerHTML = `<div class="survey-page">${publicHead(d.me ? `<a class="btn sm ghost-light" href="${back}">Back to the portal</a>` : '<a class="btn sm ghost-light" href="#/manifesto">Manifesto</a><a class="btn sm ghost-light" href="#/">Home</a>')}
     <main class="survey-main" id="svm"></main></div>`;
@@ -1282,11 +1282,12 @@ async function admResponses(main, head, bindTop, reload, slug) {
 }
 async function admQuestions(main, head, bindTop, reload, slug) {
   const [qs, all] = await Promise.all([api('/admin/survey/questions?s=' + slug), api('/survey?s=' + slug)]), link = `${location.origin}/#/survey${slug === 'future' ? '' : '/' + slug}`;
-  const s = { survey_open: all.open ? '1' : '0', survey_title: all.title, survey_intro: all.intro };
+  const s = { survey_open: all.open ? '1' : '0', survey_home: all.home === false ? '0' : '1', survey_title: all.title, survey_intro: all.intro };
   const sections = [...new Set(qs.map(x => x.section).filter(Boolean))];
   main.innerHTML = `${head('', `<button class="btn" data-qadd>${icon('plus')}Add a question…</button>`)}
     <div class="grid-2" style="align-items:start;margin-bottom:16px"><form class="card" id="qsf"><h3>This questionnaire</h3>
-      <label class="check"><input type="checkbox" name="survey_open" ${s.survey_open !== '0' ? 'checked' : ''}><span><b>Open</b>Shown on the sign-in page, and anyone with the link can fill it in.</span></label>
+      <label class="check"><input type="checkbox" name="survey_open" ${s.survey_open !== '0' ? 'checked' : ''}><span><b>Open</b>Anyone with the link can fill it in.</span></label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" name="survey_home" ${s.survey_home !== '0' ? 'checked' : ''}><span><b>Show on the home page</b>While it’s open. Switch off to keep it open by its link and in the portal, but off the public home page.</span></label>
       <div class="field" style="margin-top:12px"><label>Title</label><input name="survey_title" value="${esc(s.survey_title || '')}"></div>
       <div class="field"><label>Introduction</label><textarea name="survey_intro" rows="4">${esc(s.survey_intro || '')}</textarea></div>
       <div class="row" style="justify-content:flex-end"><button class="btn primary">Save</button></div></form>
@@ -1299,7 +1300,7 @@ async function admQuestions(main, head, bindTop, reload, slug) {
         <td class="r" style="white-space:nowrap"><button class="iconbtn" data-qmove="${x.id}" data-dir="up" title="Move up" ${k ? '' : 'disabled'}>↑</button><button class="iconbtn" data-qmove="${x.id}" data-dir="down" title="Move down" ${k < qs.length - 1 ? '' : 'disabled'}>↓</button> <button class="btn sm" data-qedit="${x.id}">Edit…</button></td></tr>`).join('')}</tbody></table></div>
     <p class="tiny muted">Answers are kept against each option’s position, so reword options freely but avoid reordering them once answers have come in.</p>`;
   bindTop();
-  $('#qsf', main).onsubmit = guard(async e => { e.preventDefault(); const f = e.target; await api('/admin/surveys/' + slug, { method: 'PUT', body: { open: f.survey_open.checked, title: f.survey_title.value, intro: f.survey_intro.value } }); S.surveys = null; toast('Saved'); reload(); });
+  $('#qsf', main).onsubmit = guard(async e => { e.preventDefault(); const f = e.target; await api('/admin/surveys/' + slug, { method: 'PUT', body: { open: f.survey_open.checked, home: f.survey_home.checked, title: f.survey_title.value, intro: f.survey_intro.value } }); S.surveys = null; toast('Saved'); reload(); });
   $('#qcopy', main).onclick = () => { $('#qlink', main).select(); try { navigator.clipboard.writeText(link); } catch { document.execCommand('copy'); } toast('Link copied'); };
   main.querySelectorAll('[data-qmove]').forEach(x => x.onclick = guard(async () => { await api(`/admin/survey/questions/${x.dataset.qmove}/move`, { body: { dir: x.dataset.dir } }); reload(); }));
   const edit = x => () => {

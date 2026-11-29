@@ -170,6 +170,7 @@ for (const [t, def] of [['weeks', 'end_date TEXT'], ['weeks', 'comment TEXT'], [
   ['sessions', 'viewer_id INTEGER'], ['bookings', 'letting_cost REAL'], ['bookings', 'gift INTEGER'], ['budget_items', 'notes TEXT'], ["budget_items", "funding TEXT NOT NULL DEFAULT 'charge'"], ['ledger', 'entry_date TEXT'],
   ['enquiries', 'reply TEXT'], ['enquiries', 'replied_at TEXT'], ['outgoing_proposals', 'funding TEXT'], ['outgoing_proposals', 'funding_detail TEXT'], ['survey_questions', 'texts TEXT'], ['document_comments', 'author TEXT'], ['survey_questions', "survey TEXT NOT NULL DEFAULT 'future'"], ['survey_questions', 'unit TEXT'], ['survey_responses', "survey TEXT NOT NULL DEFAULT 'future'"]])
   try { db.exec(`ALTER TABLE ${t} ADD COLUMN ${def}`); } catch { }
+try { db.exec('ALTER TABLE surveys ADD COLUMN home INTEGER NOT NULL DEFAULT 1'); } catch { }   // shown on the public home page
 db.exec("UPDATE users SET is_site_admin = CASE WHEN role='site_admin' THEN 1 ELSE 0 END WHERE is_site_admin <> (role='site_admin')");
 // One-off clean-up: retired features' tables, columns and settings go. They were in-year swaps, change requests, credits and
 // the let-income pot, the income cap on weeks gained by request, the member discount and release weighting.
@@ -1976,7 +1977,7 @@ const surveyQ = r => { const versions = r.versions.split(',').filter(v => GENERA
 const optLabel = (o, g) => (o && o.labels && o.labels[g]) || (o && o.label) || '?';
 const surveyQuestions = (slug, all = false) => q(`SELECT * FROM survey_questions WHERE survey=? ${all ? '' : 'AND active=1'} ORDER BY sort, id`, slug).map(surveyQ);
 const getSurvey = slug => q1('SELECT * FROM surveys WHERE slug=?', slug || 'future') || fail(404, 'That questionnaire doesn’t exist');
-const surveyList = () => q('SELECT slug, title, open FROM surveys ORDER BY sort, slug').map(r => ({ ...r, open: !!r.open }));
+const surveyList = () => q('SELECT slug, title, open, home FROM surveys ORDER BY sort, slug').map(r => ({ ...r, open: !!r.open, home: !!r.home }));
 const sumText = (n, qn) => qn.unit === 'points' ? `${n.toLocaleString('en-GB')} points` : `£${n.toLocaleString('en-GB')}`;
 const surveyRate = new Map();   // submissions per address in the last hour (the form is public)
 const familyLabel = r => r.family_id ? famName(r.family_id) : r.family_other ? `${r.family_other} (not listed)` : 'Not given';
@@ -2001,7 +2002,7 @@ function cleanAnswers(slug, gen, raw) {
 // public: the questions, the families to choose from, and (logged in) your own earlier answers
 route('GET', '/api/survey', ({ user, query }) => {
   const sv = getSurvey(query.s), mine = user ? q1('SELECT * FROM survey_responses WHERE user_id=? AND survey=?', user.id, sv.slug) : null;
-  return { slug: sv.slug, open: !!sv.open, title: sv.title, intro: sv.intro, surveys: surveyList(), generations: Object.entries(GENERATIONS).map(([key, label]) => ({ key, label, help: GEN_HELP[key] })),
+  return { slug: sv.slug, open: !!sv.open, home: !!sv.home, title: sv.title, intro: sv.intro, surveys: surveyList(), generations: Object.entries(GENERATIONS).map(([key, label]) => ({ key, label, help: GEN_HELP[key] })),
     families: q('SELECT id, name FROM families WHERE active=1 ORDER BY name'), questions: surveyQuestions(sv.slug),
     me: user ? { name: user.name, email: user.email, family_id: isFamily(user) ? user.family_id : null, logged_in: true } : null,
     mine: mine ? { generation: mine.generation, family_id: mine.family_id, family_other: mine.family_other, name: mine.name, email: mine.email, answers: JSON.parse(mine.answers), at: mine.updated_at || mine.created_at } : null };
@@ -2027,7 +2028,7 @@ route('GET', '/api/public', () => {
   const k = blocks.findIndex(b => b.type === 'h2' && /summary/i.test(b.text)), summary = (blocks.slice(k + 1).find(b => b.type === 'p') || blocks.find(b => b.type === 'p') || {}).text || '';
   const n = (slug, g) => q1(`SELECT COUNT(*) n FROM survey_responses WHERE survey=?${g ? ' AND generation=?' : ''}`, slug, ...(g ? [g] : [])).n;
   return { site: s.site_name, place: s.place_line, intro: s.home_intro, hero: !!s.hero_version, generations: Object.entries(GENERATIONS).map(([key, label]) => ({ key, label, help: GEN_HELP[key] })),
-    surveys: q('SELECT * FROM surveys ORDER BY sort, slug').map(r => ({ slug: r.slug, title: r.title, intro: r.intro, open: !!r.open, total: n(r.slug), by: Object.fromEntries(Object.keys(GENERATIONS).map(g => [g, n(r.slug, g)])) })),
+    surveys: q('SELECT * FROM surveys ORDER BY sort, slug').map(r => ({ slug: r.slug, title: r.title, intro: r.intro, open: !!r.open, home: !!r.home, total: n(r.slug), by: Object.fromEntries(Object.keys(GENERATIONS).map(g => [g, n(r.slug, g)])) })),
     manifesto: d ? { title: (blocks.find(b => b.type === 'h1') || {}).text || d.title, summary, comments: q1("SELECT COUNT(*) n FROM document_comments WHERE slug='manifesto'").n } : null };
 });
 // the results for the families: who has answered (by family and generation) and a summary of each question; names stay with the site admin
@@ -2102,8 +2103,9 @@ route('POST', '/api/admin/survey/questions/:id/move', ({ user, params, body }) =
 // a questionnaire's title, introduction, and whether it's open
 route('PUT', '/api/admin/surveys/:slug', ({ user, params, body }) => {
   needAdmin(user); const sv = getSurvey(params.slug), title = String(body.title ?? sv.title).trim().slice(0, 200) || sv.title;
-  run('UPDATE surveys SET title=?, intro=?, open=? WHERE slug=?', title, String(body.intro ?? sv.intro ?? '').trim().slice(0, 3000), body.open === undefined ? sv.open : body.open ? 1 : 0, sv.slug);
-  audit(user.id, 'survey.settings', { survey: sv.slug, open: body.open }); return { ok: true };
+  run('UPDATE surveys SET title=?, intro=?, open=?, home=? WHERE slug=?', title, String(body.intro ?? sv.intro ?? '').trim().slice(0, 3000), body.open === undefined ? sv.open : body.open ? 1 : 0,
+    body.home === undefined ? sv.home : body.home ? 1 : 0, sv.slug);
+  audit(user.id, 'survey.settings', { survey: sv.slug, open: body.open, home: body.home }); return { ok: true };
 });
 route('DELETE', '/api/admin/survey/questions/:id', ({ user, params }) => {
   needAdmin(user); const used = q('SELECT answers FROM survey_responses').some(r => params.id in JSON.parse(r.answers));
@@ -2631,6 +2633,8 @@ if (!q1('SELECT 1 FROM families')) {
   run("INSERT INTO budget_years (year,label,rate_per_week) VALUES (2026,'July 2025 – June 2026',370)");
   for (const f of q('SELECT id, share_units FROM families')) for (const y of [2026, 2027]) run('INSERT OR IGNORE INTO family_shares (family_id,year,units) VALUES (?,?,?)', f.id, y, f.share_units);
 }
+// Once: the trading weeks questionnaire is taken off the public home page for now (Questionnaire → Questions → Show on the home page)
+if (!q1("SELECT 1 FROM settings WHERE key='trading_home_off'")) { run("UPDATE surveys SET home=0 WHERE slug='trading'"); run("INSERT INTO settings (key,value) VALUES ('trading_home_off','1')"); }
 // Once: View as offers just the White family's logins (its admin, member and trusted friend); change it under Settings
 if (!q1("SELECT 1 FROM settings WHERE key='view_as_ids'")) run("INSERT INTO settings (key,value) VALUES ('view_as_ids',?)",
   q("SELECT u.id FROM users u JOIN families f ON f.id=u.family_id WHERE f.name='White' AND u.active=1 AND u.is_site_admin=0 ORDER BY CASE u.role WHEN 'family_admin' THEN 0 WHEN 'family_member' THEN 1 ELSE 2 END, u.name").map(r => r.id).join(','));
